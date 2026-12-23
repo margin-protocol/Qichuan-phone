@@ -877,7 +877,9 @@ async function loadSlots(){
 function cleanSlots(v,raw){
   if(v===undefined||v===null)return [];
   if(!Array.isArray(v)){backupRaw('saves',typeof raw==='string'?raw:JSON.stringify(v));return []}
-  return v.filter(sv=>isObj(sv)&&isObj(sv.data)).map(sv=>({name:String(sv.name||'存檔'),time:String(sv.time||''),scriptId:sv.scriptId||null,data:sv.data}));
+  // 存檔欄位只裝遊戲進度；AI 網址、金鑰、世界書這些設定不跟著存檔欄位換
+  const only=d=>Object.fromEntries(GAMEKEYS.filter(k=>k in d).map(k=>[k,d[k]]));
+  return v.filter(sv=>isObj(sv)&&isObj(sv.data)).map(sv=>({name:String(sv.name||'存檔'),time:String(sv.time||''),scriptId:sv.scriptId||null,data:only(sv.data)}));
 }
 async function openSaves(){const saves=await loadSlots();sheet('存檔／讀檔',()=>$('menu').click(),b=>{
   const msg=el('p','note','最多五個存檔，存在這台裝置上。');
