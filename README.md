@@ -6,4 +6,4 @@
 
 成人內容（18+）預設關閉，要在設定裡自行開啟並確認年滿 18 歲。
 
-by Xia mumu
+MARGIN PROTOCOL. 出品
