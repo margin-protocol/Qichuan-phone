@@ -877,7 +877,9 @@ async function loadSlots(){
 function cleanSlots(v,raw){
   if(v===undefined||v===null)return [];
   if(!Array.isArray(v)){backupRaw('saves',typeof raw==='string'?raw:JSON.stringify(v));return []}
-  return v.filter(sv=>isObj(sv)&&isObj(sv.data)).map(sv=>({name:String(sv.name||'存檔'),time:String(sv.time||''),scriptId:sv.scriptId||null,data:sv.data}));
+  // 存檔欄位只裝遊戲進度；AI 網址、金鑰、世界書這些設定不跟著存檔欄位換
+  const only=d=>Object.fromEntries(GAMEKEYS.filter(k=>k in d).map(k=>[k,d[k]]));
+  return v.filter(sv=>isObj(sv)&&isObj(sv.data)).map(sv=>({name:String(sv.name||'存檔'),time:String(sv.time||''),scriptId:sv.scriptId||null,data:only(sv.data)}));
 }
 async function openSaves(){const saves=await loadSlots();sheet('存檔／讀檔',()=>$('menu').click(),b=>{
   const msg=el('p','note','最多五個存檔，存在這台裝置上。');
@@ -908,6 +910,14 @@ function validSave(o){
   if(o.pics!=null&&!isObj(o.pics))return '圖片資料的格式不對。';
   return '';
 }
+// 存檔裡的圖片只收圖片本身（data:image/…），不收網址，不然一打開就會連到別人的網站
+const picOk=v=>typeof v==='string'&&/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';
+const cleanPics=o=>Object.fromEntries(Object.entries(isObj(o)?o:{}).filter(([,v])=>picOk(v)));
+function cleanImg(o){
+  o=isObj(o)?o:{};
+  const stk=(Array.isArray(o.stk)?o.stk:[]).filter(x=>isObj(x)&&str(x.name,'')&&picOk(x.d)).map(x=>({name:str(x.name,''),d:x.d}));
+  return {wall:picOk(o.wall),me:picOk(o.me),av:cleanPics(o.av),stk};
+}
 function importSave(){const p=$('pick-save');p.value='';p.onchange=async()=>{
   const f=p.files&&p.files[0];if(!f)return;const msg=t=>{const m=$('bak-msg');if(m)m.textContent=t;else alert(t)};
   let o;try{o=JSON.parse(await f.text())}catch(e){msg('讀不懂這個檔案，請選匯出的 .json 存檔。');return}
@@ -921,7 +931,7 @@ function importSave(){const p=$('pick-save');p.value='';p.onchange=async()=>{
   const next=Object.assign({},S,GAME(),m);next.api=api;next.opts=Object.assign(OPTS0(),isObj(m.opts)?m.opts:{});
   const okMain=lsSet(KEY,JSON.stringify(next));
   if(!okMain){msg('空間不夠，匯入失敗；目前的進度沒有被改動。');return}
-  IMG=Object.assign({wall:'',me:'',av:{},stk:[]},o.img||{});PICS=Object.assign({},o.pics||{});SLOTS=cleanSlots(o.saves||[]);
+  IMG=cleanImg(o.img);PICS=cleanPics(o.pics);SLOTS=cleanSlots(o.saves||[]);
   await bigSave('img',IMG);await bigSave('pics',PICS);await putSlots();
   setDraft('');location.reload();
 };p.click()}
